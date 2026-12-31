@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package sensormesh.v1;
+
+option go_package = "github.com/krischuang/structural-sensor-mesh/gen/sensormesh/v1;sensormeshv1";
+
+import "google/protobuf/timestamp.proto";
+
+// SensorMeshService ingests structural health telemetry (strain,
+// vibration, tilt, temperature) from sensors mounted on monitored
+// structures (bridges, buildings) and serves anomaly alerts derived
+// from it.
+service SensorMeshService {
+  // Ingest handles a single reading — the simple path for a sensor or
+  // test client that doesn't batch.
+  rpc Ingest(SensorReading) returns (IngestAck);
+
+  // StreamReadings is the bulk path: an edge gateway aggregating many
+  // sensors streams their readings in one long-lived call instead of
+  // opening a connection per reading.
+  rpc StreamReadings(stream SensorReading) returns (StreamSummary);
+
+  rpc GetSensorStatus(GetSensorStatusRequest) returns (GetSensorStatusResponse);
+  rpc ListAlerts(ListAlertsRequest) returns (ListAlertsResponse);
+}
+
+enum MetricType {
+  METRIC_TYPE_UNSPECIFIED = 0;
+  METRIC_TYPE_STRAIN_MICROSTRAIN = 1;
+  METRIC_TYPE_VIBRATION_MM_S = 2;
+  METRIC_TYPE_TILT_DEGREES = 3;
+  METRIC_TYPE_TEMPERATURE_C = 4;
+}
+
+message SensorReading {
+  string sensor_id = 1;
+  string structure_id = 2;
+  MetricType metric = 3;
+  double value = 4;
+  google.protobuf.Timestamp recorded_at = 5;
+}
+
+message IngestAck {
+  string reading_id = 1;
+  bool anomaly_detected = 2;
+  repeated string triggered_rules = 3;
+}
+
+message StreamSummary {
+  int32 readings_received = 1;
+  int32 anomalies_detected = 2;
+}
+
+message GetSensorStatusRequest {
+  string sensor_id = 1;
+}
+
+message GetSensorStatusResponse {
+  string sensor_id = 1;
+  string structure_id = 2;
+  MetricType last_metric = 3;
+  double last_value = 4;
+  google.protobuf.Timestamp last_reading_at = 5;
+  int32 open_alert_count = 6;
+}
+
+message Alert {
+  string id = 1;
+  string sensor_id = 2;
+  string structure_id = 3;
+  repeated string triggered_rules = 4;
+  double value = 5;
+  google.protobuf.Timestamp created_at = 6;
+}
+
+message ListAlertsRequest {
+  string structure_id = 1;
+  int32 page_size = 2;
+}
+
+message ListAlertsResponse {
+  repeated Alert alerts = 1;
+}
